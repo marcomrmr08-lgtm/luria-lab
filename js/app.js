@@ -1254,6 +1254,10 @@ function vAjustes(params) {
         ${G.configurado() ? (G.conectado() ? '<button class="btn" data-act="desconectar">Desconectar</button>' : '<button class="btn primario" data-act="conectar">Conectar con Google</button>') : ''}
         <span class="mini suave" style="line-height:1.45">Tus registros se sincronizan con un archivo oculto de tu Drive que solo ve esta app. Los documentos que crees van a la carpeta «Luria Lab».</span>
       </section>
+      <section class="tarjeta">${titulo('pantalla', 'Vista de la app', 'Solo en este dispositivo')}
+        <div class="pestanas segmento" role="radiogroup" aria-label="Vista de la app">${[['auto', 'Automática'], ['movil', 'Móvil'], ['escritorio', 'Ordenador']].map(([v, t]) => `<button type="button" class="pestana ${vista() === v ? 'activa' : ''}" role="radio" aria-checked="${vista() === v}" data-act="vista" data-v="${v}">${t}</button>`).join('')}</div>
+        <span class="mini suave" style="line-height:1.45">«Automática» elige según el ancho de la pantalla. Si en un portátil o Chromebook ves la versión de móvil, elige «Ordenador».</span>
+      </section>
       <section class="tarjeta">${titulo('candado', 'Cerrar sesión y borrar este dispositivo', 'Para un móvil prestado, perdido o que vas a cambiar')}
         <span class="mini suave" style="line-height:1.45">Quita el permiso de la app en tu Google y borra todo lo guardado en este dispositivo. Lo que está en tu Drive no se toca.</span>
         <button class="btn peligro" data-act="borrar-local">Cerrar sesión y borrar</button>
@@ -1293,7 +1297,7 @@ function vAjustes(params) {
     html: `<div class="pantalla sin-nav ancha">${volver('#/inicio', 'Ajustes')}
     <nav class="pestanas" aria-label="Secciones de ajustes">${PESTANAS_AJUSTES.map(([k, t, ic]) => `<a href="#/ajustes?tab=${k}" class="pestana ${k === tab ? 'activa' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span>${t}</span></a>`).join('')}</nav>
     <div class="ajustes-cols">${paneles[tab]}</div>
-    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.19.0</p>
+    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.20.0</p>
     </div>`,
     mount(r) {
       pintarCopias(r);
@@ -1896,6 +1900,7 @@ const acciones = {
     await sincronizarCalendario();
     toast('Listo: se usa tu calendario «Luria Lab» y solo se añaden las actividades que faltaban.', { ms: 8000 }); render();
   }),
+  vista: (b) => { LS.set('ll-vista', b.dataset.v === 'auto' ? null : b.dataset.v); render(); },
   'cal-crear': (b) => conCarga(b, async () => {
     if (!G.tieneCalendario()) await G.conectar({ calendario: true });
     if (!datosBajados) await juntarConDrive();
@@ -2261,8 +2266,11 @@ const rutas = [
   [/^#\/guia$/, (p) => vGuia(p)],
   [/^#\/guia\/(.+)$/, (id) => vGuiaEntrada(decodeURIComponent(id))],
 ];
-// ---------- Formato de escritorio (desde 960 px de ancho) ----------
-const ESCRITORIO = window.matchMedia('(min-width: 960px)');
+// ---------- Formato de escritorio ----------
+// Automático desde 840 px de ancho; en Ajustes › Cuenta se puede fijar «Móvil» u «Ordenador» en cada dispositivo
+const ESCRITORIO = window.matchMedia('(min-width: 840px)');
+const vista = () => { const v = LS.get('ll-vista'); return v === 'movil' || v === 'escritorio' ? v : 'auto'; };
+const esEscritorio = () => (vista() === 'auto' ? ESCRITORIO.matches : vista() === 'escritorio');
 ESCRITORIO.addEventListener?.('change', () => render());
 function seccionDe(ruta) {
   if (/^#\/?(inicio)?$/.test(ruta)) return 'inicio';
@@ -2304,7 +2312,8 @@ function render() {
   for (const [re, fn] of rutas) {
     const m = ruta.match(re);
     if (m) {
-      if (!ESCRITORIO.matches) {
+      document.documentElement.classList.toggle('escritorio', esEscritorio());
+      if (!esEscritorio()) {
         const v = fn(...m.slice(1), params);
         app.innerHTML = (barraEstado() || '<span class="estado-vacio"></span>') + v.html; v.mount?.(app); mejorarRicos(app); app.classList.remove('es-escritorio');
         return;
