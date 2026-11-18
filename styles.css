@@ -491,3 +491,20 @@ button.estado-sync { cursor: pointer; }
 .pdp-edit-lista { display: flex; flex-direction: column; gap: 8px; }
 .pdp-edit-c { display: flex; gap: 6px; align-items: flex-start; }
 .pdp-edit-c .campo-texto { min-height: 46px; padding: 10px 14px; font-size: 15.5px; }
+
+/* ---------- Texto con formato ---------- */
+.txt p { margin: 0 0 6px; } .txt ul, .txt ol { margin: 4px 0 6px; padding-left: 22px; } .txt li { margin: 2px 0; }
+.txt > :last-child { margin-bottom: 0; } .txt h2, .txt h3, .txt h4 { font-size: 1em; margin: 8px 0 4px; }
+.rico { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.rico-barra { display: none; gap: 4px; flex-wrap: wrap; }
+.rico.activa .rico-barra { display: flex; }
+.rico-barra button { width: 36px; height: 34px; border-radius: 9px; border: 1px solid var(--linea); background: var(--superficie); color: var(--tinta); font-size: 16px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.rico-barra button.on { background: var(--verde-cl); border-color: var(--verde); color: var(--verde); }
+.rico-caja { width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--linea2); background: var(--superficie); padding: 10px 14px; font-size: 16px; line-height: 1.45; color: var(--tinta); outline: none; overflow-wrap: anywhere; cursor: text; }
+.rico-caja:focus { border-color: var(--verde); box-shadow: 0 0 0 3px rgba(35, 43, 92, 0.14); }
+.rico-caja.campo-texto { border: 1px solid var(--linea); border-radius: 14px; background: var(--fondo); padding: 12px 14px; line-height: 1.5; }
+.pdp-caja .rico-caja.campo-texto { background: rgba(255, 255, 255, 0.75); border-color: transparent; }
+.rico-caja[style*="border:0"], .rico-caja[style*="border: 0"] { padding: 10px 12px !important; border-radius: 12px; background: var(--fondo) !important; }
+.rico-caja.vacia::before { content: attr(data-placeholder); color: var(--suave); opacity: .75; pointer-events: none; position: absolute; }
+.rico-caja.vacia { position: relative; }
+.rico-caja p, .rico-caja div { margin: 0; } .rico-caja ul, .rico-caja ol { margin: 2px 0; padding-left: 24px; } .rico-caja li { margin: 1px 0; }

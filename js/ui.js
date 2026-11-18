@@ -45,6 +45,7 @@ export function abrirModal(html, montar) {
   if (!d.open) d.showModal();
   d.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', cerrarModal));
   montar?.(d);
+  import('./rico.js').then((m) => m.mejorarRicos(d)).catch(() => {});
   return d;
 }
 export function cerrarModal() {

@@ -1,4 +1,5 @@
 // Luria Lab · cuadernillo de prácticas
+import { mdAHtml, mdATexto, mejorarRicos } from './rico.js';
 import { CONFIG } from './config.js';
 import { COMPANEROS } from './edicion.js';
 import { ILUSTRACION } from './ilustraciones.js';
@@ -895,7 +896,7 @@ function vPractica(id) {
       ${!nuevo ? `<button type="button" class="btn" data-act="notas" data-id="${esc(a.id)}">${icon('doc', 18)}${a.notasDocId ? 'Ver notas' : 'Abrir notas'}</button>` : ''}
       <div class="campo"><label for="pt">¿Qué has practicado?</label><input type="text" id="pt" name="titulo" required value="${esc(a.titulo)}" placeholder="p. ej. Role play de entrevista inicial"></div>
       <div class="campo"><label for="pf">Fecha</label><input type="date" id="pf" name="fecha" required value="${esc(a.fecha)}"></div>
-      <div class="campo"><label for="pd">Cómo ha ido</label><textarea id="pd" name="descripcion" rows="5">${esc(a.descripcion)}</textarea></div>
+      <div class="campo"><label for="pd">Cómo ha ido</label><textarea id="pd" name="descripcion" data-rico rows="5">${esc(a.descripcion)}</textarea></div>
       <button class="btn primario grande">Guardar</button>
       ${!nuevo ? `<button type="button" class="btn peligro" id="b-borrar">${icon('papelera', 18)}Eliminar</button>` : ''}
     </form></div>`,
@@ -978,7 +979,7 @@ function vDiario() {
     else if (a.tipo === 'tutoria_metodologica' || a.tipo === 'seminario') {
       const idea = ideaDe(a);
       detalle = `${idea ? `<span class="texto-largo" style="font-size:14px;color:#2A332E">«${esc(idea)}»</span>` : ''}<span class="insignias"><span class="insignia">${a.notasDocId || a.notasArchivoId ? 'Con apuntes' : 'Sin apuntes'}</span>${a.guiaId ? '<span class="insignia ok">En la Guía</span>' : ''}</span>`;
-    } else detalle = a.descripcion ? `<span class="item-sub">${esc(a.descripcion.slice(0, 120))}</span>` : '';
+    } else detalle = a.descripcion ? `<span class="item-sub">${esc(mdATexto(a.descripcion).slice(0, 120))}</span>` : '';
     const etiqueta = esSesion(a) ? `${nombreTipo(a)} · ${casoApp(a)}` : (a.tipo === 'tutoria_metodologica' || a.tipo === 'seminario') ? `${nombreTipo(a)}${a.numero ? ' ' + a.numero : ''}` : nombreTipo(a);
     html += `<div class="deslizable" data-id="${esc(a.id)}"><span class="fondo-archivar" aria-hidden="true">${icon(verArch ? 'diario' : 'papelera', 20)}${verArch ? 'Recuperar' : 'Archivar'}</span>
       <a href="${rutaVer(a)}" class="item" style="flex-direction:column;align-items:stretch;gap:8px"><span class="fila-entre"><span class="tipo c-${color(a)}">${esc(etiqueta)}</span><span class="pequeno suave">${esc(fmtCorta(a.fecha))} · ${S.horasDe(a)} h</span></span>
@@ -1292,7 +1293,7 @@ function vAjustes(params) {
     html: `<div class="pantalla sin-nav ancha">${volver('#/inicio', 'Ajustes')}
     <nav class="pestanas" aria-label="Secciones de ajustes">${PESTANAS_AJUSTES.map(([k, t, ic]) => `<a href="#/ajustes?tab=${k}" class="pestana ${k === tab ? 'activa' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span>${t}</span></a>`).join('')}</nav>
     <div class="ajustes-cols">${paneles[tab]}</div>
-    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.18.0</p>
+    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.19.0</p>
     </div>`,
     mount(r) {
       pintarCopias(r);
@@ -1433,7 +1434,7 @@ function vHxModelo() {
     ${MODELO.pilares.map((pl) => `<section class="tarjeta pilar-borde pilar-${pl.k}"><b style="font-size:17px">${pl.nombre}</b><p class="pequeno" style="line-height:1.5;color:var(--gris)">${esc(pl.texto)}</p>
       <div class="botones">${pl.procesos.map((k) => `<a href="#/hexaflex/p/${k}" class="btn">${esc(proceso(k).nombre)}</a>`).join('')}</div></section>`).join('')}
     <section class="tarjeta"><label for="n-modelo" class="tipo c-morado" style="font-size:13px">Mis notas de Hayes sobre el modelo</label>
-      <textarea id="n-modelo" data-nota="_modelo" rows="6" placeholder="Lo que vas leyendo: definición, inflexibilidad, cómo encaja todo…" style="border:0;padding:0">${esc(HX().notas._modelo)}</textarea>
+      <textarea id="n-modelo" data-nota="_modelo" data-rico rows="6" placeholder="Lo que vas leyendo: definición, inflexibilidad, cómo encaja todo…" style="border:0;padding:0">${esc(HX().notas._modelo)}</textarea>
       <span class="mini suave">Se guarda solo. <span class="guardado c-verde" style="font-weight:700"></span></span></section>
     </div>`,
     mount(r) { autoguardarNotas(r, null, (k, v) => { HX().notas[k] = v; }); },
@@ -1452,7 +1453,7 @@ function vHxProceso(k) {
       <div class="seccion">${(t.senales || []).map((s) => `<div class="senal pilar-borde pilar-${PILAR[k]}"><span class="senal-frase">${esc(s.frase)}</span><span class="mini suave">${esc(s.etiqueta)}</span></div>`).join('')}</div>
       ${t.pregunta ? `<div class="aviso-caja">${icon('bocadillo', 18)}<span>${esc(t.pregunta)}</span></div>` : ''}
       <section class="tarjeta"><label for="n-${k}" class="tipo c-morado" style="font-size:13px">Mis notas de Hayes</label>
-        <textarea id="n-${k}" data-nota="${k}" rows="6" placeholder="Completa o corrige con tu lectura del libro" style="border:0;padding:0">${esc(HX().notas[k])}</textarea>
+        <textarea id="n-${k}" data-nota="${k}" data-rico rows="6" placeholder="Completa o corrige con tu lectura del libro" style="border:0;padding:0">${esc(HX().notas[k])}</textarea>
         <span class="mini suave">Se guarda solo. <span class="guardado c-verde" style="font-weight:700"></span></span></section>`;
   } else {
     cuerpo = `<div class="fila-entre"><span class="pequeno suave">${fichas.length} ficha${fichas.length === 1 ? '' : 's'}</span><a href="#/hexaflex/editar/nueva?p=${k}" class="btn texto">${icon('mas', 18)} Añadir</a></div>
@@ -1487,7 +1488,7 @@ let filtroHx = '';
 function vHxFicha(id) {
   const f = HX().fichas.find((x) => x.id === id); if (!f) return vNoEncontrado();
   const n = nivelesFicha(f); const lib = libro(f.libroId);
-  const dato = (t, v) => (v ? `<div class="campo"><span class="etiqueta" style="font-size:13px;color:var(--morado)">${t}</span><p class="texto-largo" style="font-size:15px">${esc(v)}</p></div>` : '');
+  const dato = (t, v) => (v ? `<div class="campo"><span class="etiqueta" style="font-size:13px;color:var(--morado)">${t}</span><div class="txt" style="font-size:15px">${md(v)}</div></div>` : '');
   const paso = (num, ok, titulo, cont) => `<section class="tarjeta nivel ${ok ? 'hecho' : ''}"><div class="fila-entre"><span style="display:flex;gap:10px;align-items:center"><span class="nivel-num">${ok ? icon('check', 14) : num}</span><b>${titulo}</b></span>${ok ? '<span class="insignia ok">Hecho</span>' : ''}</div>${cont}</section>`;
   return {
     html: `<div class="pantalla sin-nav">${volver(`#/hexaflex/p/${f.principal || f.procesos?.[0] || ''}`, 'Ficha')}
@@ -1501,7 +1502,7 @@ function vHxFicha(id) {
       <label class="btn" for="in-pdf-ficha" style="cursor:pointer">${icon('subir', 18)}Adjuntar PDF</label></section>`}
     <input type="file" id="in-pdf-ficha" accept="application/pdf,.pdf" class="oculto">
     <h2 class="etiqueta-grupo">Practicar en tres niveles</h2>
-    ${paso(1, n.escrito, 'Escrito: tu versión', `<label for="mi-version" class="oculto">Tu versión</label><textarea id="mi-version" rows="6" placeholder="Redacta la intervención con tus palabras, como la dirías en sesión">${esc(f.miVersion)}</textarea><span class="mini suave">Se guarda solo. <span class="guardado c-verde" style="font-weight:700"></span></span>`)}
+    ${paso(1, n.escrito, 'Escrito: tu versión', `<label for="mi-version" class="oculto">Tu versión</label><textarea id="mi-version" data-rico rows="6" placeholder="Redacta la intervención con tus palabras, como la dirías en sesión">${esc(f.miVersion)}</textarea><span class="mini suave">Se guarda solo. <span class="guardado c-verde" style="font-weight:700"></span></span>`)}
     ${paso(2, n.audio, 'Audio: grábate recitándola', `${(f.audios || []).map((a) => `<div class="medio"><span class="pequeno" style="font-weight:600">${esc(fmtCorta(a.fecha))} · ${esc(a.dur || '')}</span><span id="au-${a.id}" style="flex:1;display:flex;justify-content:flex-end"><button class="btn pequeno" data-act="audio-oir" data-f="${esc(f.id)}" data-a="${esc(a.id)}">▶ Escuchar</button></span><button class="btn texto" data-act="audio-borrar" data-f="${esc(f.id)}" data-a="${esc(a.id)}" aria-label="Borrar audio">${icon('papelera', 16)}</button></div>`).join('')}
       <button class="btn primario" data-act="audio-grabar" data-f="${esc(f.id)}">● Grabar audio</button>`)}
     ${paso(3, n.roleplay, 'Role play con un compañero', `${f.roleplay ? `<p class="pequeno" style="line-height:1.45;color:var(--gris)"><b>Cómo hacerlo:</b> ${esc(f.roleplay)}</p>` : ''}
@@ -1510,7 +1511,7 @@ function vHxFicha(id) {
       <label class="btn" for="in-video" style="cursor:pointer">${icon('pantalla', 18)}Adjuntar vídeo grabado con la cámara</label><input type="file" id="in-video" accept="video/*" class="oculto">
       <span class="mini suave">Se guarda en tu Drive (Luria Lab › Hexaflex › Role plays).</span>`)}
     <button class="btn" data-act="hx-practica" data-id="${esc(f.id)}">Anotar una práctica (en mí, role play o en terapia)</button>
-    ${(f.notasExp || []).map((x) => `<div class="feedback"><span class="tipo c-azul">${esc({ mi: 'En mí', rp: 'Role play', terapia: 'En terapia' }[x.donde] || '')} · ${esc(fmtCorta(x.fecha))}</span>${esc(x.texto)}</div>`).join('')}
+    ${(f.notasExp || []).map((x) => `<div class="feedback"><span class="tipo c-azul">${esc({ mi: 'En mí', rp: 'Role play', terapia: 'En terapia' }[x.donde] || '')} · ${esc(fmtCorta(x.fecha))}</span><div class="txt">${md(x.texto)}</div></div>`).join('')}
     <h2 class="etiqueta-grupo">La ficha</h2>
     <section class="tarjeta">${dato('Objetivo', f.paraQue)}${dato('Cuándo usarlo', f.cuando)}${dato('Precauciones', f.precauciones)}${dato('Guion orientativo', f.guion)}${dato('Errores frecuentes', f.errores)}${dato('Variantes', f.variaciones)}
       ${dato('Fuente', [lib ? `${lib.autor} ${lib.titulo}` : '', f.pagina ? `p. ${f.pagina}` : '', !lib ? f.fuente : ''].filter(Boolean).join(' · '))}
@@ -1536,7 +1537,7 @@ function vHxFicha(id) {
         S.actualizar(() => { delete f.pdf; }); render();
       }));
       const ta = r.querySelector('#mi-version');
-      ta.addEventListener('change', () => { S.actualizar(() => { f.miVersion = ta.value.trim(); }); const a = r.querySelector('.guardado'); if (a) { a.textContent = 'Guardado'; setTimeout(() => render(), 600); } });
+      ta.addEventListener('change', () => { S.actualizar(() => { f.miVersion = ta.value.trim(); }); const a = r.querySelector('.guardado'); if (a) { a.textContent = 'Guardado'; setTimeout(() => { if (!r.querySelector('.rico-caja:focus')) render(); }, 600); } });
       r.querySelector('#in-video').addEventListener('change', async (e) => {
         const file = e.target.files[0]; if (!file) return;
         if (!r.querySelector('#consent').checked) { toast('Marca primero la casilla del consentimiento de tu compañero.', { error: true }); e.target.value = ''; return; }
@@ -1556,7 +1557,7 @@ function vHxEditar(id, params) {
   const nueva = id === 'nueva';
   const f = nueva ? (borradorFicha.f = borradorFicha.f || { id: S.nuevoId(), nombre: '', tipo: 'Metáfora', procesos: params.get('p') ? [params.get('p')] : [], principal: params.get('p') || '', exp: {}, notasExp: [], audios: [], videos: [] }) : HX().fichas.find((x) => x.id === id);
   if (!f) return vNoEncontrado();
-  const campo = (n, l, ph, filas = 3) => `<div class="campo"><label for="f-${n}">${l}</label><textarea id="f-${n}" name="${n}" rows="${filas}" placeholder="${esc(ph)}">${esc(f[n])}</textarea></div>`;
+  const campo = (n, l, ph, filas = 3) => `<div class="campo"><label for="f-${n}">${l}</label><textarea id="f-${n}" name="${n}" data-rico rows="${filas}" placeholder="${esc(ph)}">${esc(f[n])}</textarea></div>`;
   return {
     html: `<div class="pantalla sin-nav">${volver(nueva ? '#/hexaflex/banco' : `#/hexaflex/ficha/${encodeURIComponent(f.id)}`, nueva ? 'Nueva ficha' : 'Editar ficha')}
     <form id="f-hx" class="seccion">
@@ -1661,7 +1662,7 @@ function vBiblio() {
     <button class="btn linea" data-act="libro-nuevo">${icon('mas', 18)}Añadir libro</button>
     <div class="seccion">${lista.map((l) => `<section class="tarjeta">
       <div class="item-texto"><span style="font-size:16px;font-weight:700;line-height:1.3">${esc(l.titulo)}</span><span class="item-sub">${esc(l.autor)}</span></div>
-      ${l.progreso ? `<span class="pequeno"><b>Voy por:</b> ${esc(l.progreso)}</span>` : ''}${l.notas ? `<p class="pequeno suave" style="line-height:1.45">${esc(l.notas)}</p>` : ''}
+      ${l.progreso ? `<span class="pequeno"><b>Voy por:</b> ${esc(l.progreso)}</span>` : ''}${l.notas ? `<div class="pequeno suave txt" style="line-height:1.45">${md(l.notas)}</div>` : ''}
       ${fichasLib(l.id).length ? `<span class="insignias">${fichasLib(l.id).map((f) => `<a href="#/hexaflex/ficha/${encodeURIComponent(f.id)}" class="insignia">${esc(f.nombre)}</a>`).join('')}</span>` : ''}
       <div class="botones">${l.estado !== 'leido' ? `<button class="btn primario" data-act="libro-estado" data-id="${esc(l.id)}" data-v="${l.estado === 'pendiente' ? 'curso' : 'leido'}">${l.estado === 'pendiente' ? 'Empezar a leer' : '✓ Marcar como leído'}</button>` : `<button class="btn" data-act="libro-estado" data-id="${esc(l.id)}" data-v="curso">Volver a «En curso»</button>`}<button class="btn" data-act="libro-editar" data-id="${esc(l.id)}">Editar</button></div>
     </section>`).join('') || `<p class="vacio">No hay libros ${tabBiblio === 'leido' ? 'leídos' : tabBiblio === 'curso' ? 'en curso' : 'pendientes'}.</p>`}</div></div>`,
@@ -1675,7 +1676,7 @@ function modalLibro(id) {
     <div class="campo"><label for="l-aut">Autor/es</label><input type="text" id="l-aut" name="autor" value="${esc(l?.autor)}"></div>
     <div class="campo"><span class="etiqueta">Estado</span>${seg('estado', ESTADOS_LIB.map(([k, t]) => [k, t.replace('Pendientes', 'Pendiente').replace('Leídos', 'Leído')]), l?.estado || 'pendiente')}</div>
     <div class="campo"><label for="l-prog">Por dónde voy</label><input type="text" id="l-prog" name="progreso" value="${esc(l?.progreso)}" placeholder="p. ej. parte 3, capítulo 8"></div>
-    <div class="campo"><label for="l-not">Notas</label><textarea id="l-not" name="notas" rows="3">${esc(l?.notas)}</textarea></div>
+    <div class="campo"><label for="l-not">Notas</label><textarea id="l-not" name="notas" data-rico rows="3">${esc(l?.notas)}</textarea></div>
     <div class="botones"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn primario">Guardar</button></div>
     ${l ? '<button type="button" class="btn texto" id="b-del-lib" style="color:var(--error)">Eliminar libro</button>' : ''}
   </form>`, (d) => {
@@ -1694,7 +1695,7 @@ function modalPracticaFicha(id) {
   <form id="f-pf" class="seccion">
     <div class="campo"><span class="etiqueta">¿Dónde?</span>${seg('donde', [['mi', 'En mí'], ['rp', 'Role play'], ['terapia', 'En terapia']], 'rp')}</div>
     <div class="campo"><label for="pf-fecha">Fecha</label><input type="date" id="pf-fecha" name="fecha" value="${hoyISO()}"></div>
-    <div class="campo"><label for="pf-txt">¿Cómo ha ido?</label><textarea id="pf-txt" name="texto" rows="4" placeholder="Qué funcionó, qué cambiarías la próxima vez"></textarea>
+    <div class="campo"><label for="pf-txt">¿Cómo ha ido?</label><textarea id="pf-txt" name="texto" data-rico rows="4" placeholder="Qué funcionó, qué cambiarías la próxima vez"></textarea>
       <span class="ayuda">Si fue en terapia, sin datos que identifiquen al paciente.</span></div>
     <label class="pequeno" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="diario" value="1" checked> Añadirla también al Diario como práctica de mi PDP</label>
     <div class="botones"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn primario">Guardar</button></div>
@@ -1715,7 +1716,7 @@ function modalPracticaFicha(id) {
 const PDP = () => S.datos().pdp;
 // Qué cajas del PDP están en modo edición ('fuertes', 'mejora', 'o:<id>', 'rev:<n>')
 const pdpEdit = new Set();
-const parrafosPdp = (t, vacio) => (t ? t.split(/\n+/).filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('') : `<p class="pdp-vacio">${vacio}</p>`);
+const parrafosPdp = (t, vacio) => (t ? `<div class="txt">${md(t)}</div>` : `<p class="pdp-vacio">${vacio}</p>`);
 function anilloPdp(hechas, total) {
   const r = 20; const c = 2 * Math.PI * r; const f = total ? hechas / total : 0;
   return `<span class="pdp-anillo" aria-label="${hechas} de ${total} conductas hechas"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="${r}" class="fondo"/><circle cx="24" cy="24" r="${r}" class="avance" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}"/></svg><b>${hechas}/${total}</b></span>`;
@@ -1726,7 +1727,7 @@ function vPDP() {
   const ed = (k) => pdpEdit.has(k);
   const botonesForm = (k) => `<div class="botones"><button type="button" class="btn" data-act="pdp-cancelar" data-k="${k}">Cancelar</button><button class="btn primario">Guardar</button></div>`;
   const cajaTexto = (k, titulo, clase, vacio, valor, filas = 5) => ed(k)
-    ? `<form class="tarjeta pdp-caja ${clase}" data-form="${k}"><label class="pdp-etq" for="pf-${k}">${titulo}</label><textarea id="pf-${k}" name="v" class="campo-texto" rows="${filas}" placeholder="${esc(vacio)}">${esc(valor)}</textarea>${botonesForm(k)}</form>`
+    ? `<form class="tarjeta pdp-caja ${clase}" data-form="${k}"><label class="pdp-etq" for="pf-${k}">${titulo}</label><textarea id="pf-${k}" name="v" data-rico class="campo-texto" rows="${filas}" placeholder="${esc(vacio)}">${esc(valor)}</textarea>${botonesForm(k)}</form>`
     : `<section class="tarjeta pdp-caja ${clase} pdp-ver" data-act="pdp-editar" data-k="${k}" role="button" tabindex="0" aria-label="Editar ${esc(titulo)}"><span class="pdp-etq">${titulo}<span class="pdp-lapiz">${icon('editar', 16)}</span></span><div class="pdp-texto">${parrafosPdp(valor, vacio)}</div></section>`;
   const objetivo = (o, i) => {
     const cs = o.conductas || []; const hechas = cs.filter((c) => c.hecha).length;
@@ -1738,7 +1739,7 @@ function vPDP() {
         <div class="pdp-edit-lista">${cs.map((c) => `<div class="pdp-edit-c"><textarea name="c:${esc(c.id)}" class="campo-texto" rows="2" placeholder="Algo concreto que voy a hacer" aria-label="Conducta">${esc(c.texto)}</textarea><button type="button" class="icono-btn" data-act="pdp-c-quitar" aria-label="Quitar conducta">${icon('papelera', 16)}</button></div>`).join('')}</div>
         <button type="button" class="btn texto pequeno" data-act="pdp-c-nueva" style="align-self:flex-start">${icon('mas', 16)} Añadir conducta</button>
         <label class="pdp-etq" for="or-${o.id}">¿Cómo voy a registrar mis avances?</label>
-        <textarea id="or-${o.id}" name="registro" class="campo-texto" rows="2" placeholder="p. ej. fichas del Hexaflex practicadas, role plays registrados…">${esc(o.registro)}</textarea>
+        <textarea id="or-${o.id}" name="registro" data-rico class="campo-texto" rows="2" placeholder="p. ej. fichas del Hexaflex practicadas, role plays registrados…">${esc(o.registro)}</textarea>
         ${botonesForm(`o:${esc(o.id)}`)}
         <button type="button" class="btn texto pequeno" data-act="pdp-quitar-obj" data-o="${esc(o.id)}" style="align-self:center;color:var(--error)">Quitar objetivo</button>
       </form>`;
@@ -1748,14 +1749,14 @@ function vPDP() {
       <div class="pdp-obj-tit"><h3>${esc(o.titulo) || '<span class="pdp-vacio">Sin título</span>'}</h3>${cs.length ? anilloPdp(hechas, cs.length) : ''}</div>
       ${cs.length ? `<ul class="pdp-conductas">${cs.map((c) => `<li class="${c.hecha ? 'hecha' : ''}"><button type="button" class="pdp-check" data-act="pdp-check" data-o="${esc(o.id)}" data-c="${esc(c.id)}" aria-pressed="${c.hecha}" aria-label="${c.hecha ? 'Marcar como pendiente' : 'Marcar como hecha'}">${icon('check', 14)}</button><span>${esc(c.texto)}</span></li>`).join('')}</ul>`
         : `<button type="button" class="btn texto pequeno" data-act="pdp-editar" data-k="o:${esc(o.id)}" style="align-self:flex-start">${icon('mas', 16)} Añadir conductas</button>`}
-      ${o.registro ? `<div class="pdp-registro">${icon('reloj', 16)}<span><b>Cómo registro mis avances</b>${esc(o.registro)}</span></div>` : ''}
+      ${o.registro ? `<div class="pdp-registro">${icon('reloj', 16)}<span><b>Cómo registro mis avances</b><span class="txt">${md(o.registro)}</span></span></div>` : ''}
     </section>`;
   };
   const revisiones = REVISIONES_PDP.map((n, idx) => {
     const tm = S.actividad(`tm-${n}`); const r = p.revisiones[n] || {}; const k = `rev:${n}`;
     const cab = `<div class="fila-entre"><span class="item-texto"><span style="font-size:15px;font-weight:700">Revisión ${idx + 1} · T. metodológica ${n}</span><span class="item-sub">${esc(fmtFecha(tm?.fecha))}</span></span>${tm?.estado === 'hecha' ? '<span class="insignia ok">Hecha</span>' : ''}</div>`;
     return ed(k)
-      ? `<form class="tarjeta" data-form="${k}">${cab}<textarea name="v" class="campo-texto" rows="4" placeholder="Qué quiero comentar con mi tutora · qué me dijo" aria-label="Notas de la revisión ${idx + 1}">${esc(r.notas)}</textarea>${botonesForm(k)}</form>`
+      ? `<form class="tarjeta" data-form="${k}">${cab}<textarea name="v" data-rico class="campo-texto" rows="4" placeholder="Qué quiero comentar con mi tutora · qué me dijo" aria-label="Notas de la revisión ${idx + 1}">${esc(r.notas)}</textarea>${botonesForm(k)}</form>`
       : `<section class="tarjeta pdp-ver" data-act="pdp-editar" data-k="${k}" role="button" tabindex="0" aria-label="Editar notas de la revisión ${idx + 1}">${cab}<div class="pdp-texto pequeno">${parrafosPdp(r.notas, 'Toca para apuntar qué comentar o qué te dijo')}</div></section>`;
   }).join('');
   return {
@@ -1772,7 +1773,7 @@ function vPDP() {
     </div><div class="col">
     <h2 class="etiqueta-grupo">Revisiones con tu tutora</h2>${revisiones}
     <div class="fila-entre"><h2 class="etiqueta-grupo">Mis prácticas del PDP</h2><a href="#/practica/nuevo" class="btn texto pequeno">${icon('mas', 16)} Registrar</a></div>
-    ${practicas.length ? practicas.slice(0, 5).map((a) => `<a href="${rutaForm(a)}" class="item"><span class="item-texto"><span class="item-titulo">${esc(a.titulo)}</span><span class="item-sub">${esc(fmtCorta(a.fecha))}${a.descripcion ? ' · ' + esc(a.descripcion.slice(0, 80)) : ''}</span></span></a>`).join('') + (practicas.length > 5 ? `<a href="#/diario" class="pequeno" style="font-weight:700">Ver las ${practicas.length} en el Diario</a>` : '') : '<p class="pequeno suave">Role plays, lecturas o ejercicios en ti. También se añaden al practicar una ficha del Hexaflex.</p>'}
+    ${practicas.length ? practicas.slice(0, 5).map((a) => `<a href="${rutaForm(a)}" class="item"><span class="item-texto"><span class="item-titulo">${esc(a.titulo)}</span><span class="item-sub">${esc(fmtCorta(a.fecha))}${a.descripcion ? ' · ' + esc(mdATexto(a.descripcion).slice(0, 80)) : ''}</span></span></a>`).join('') + (practicas.length > 5 ? `<a href="#/diario" class="pequeno" style="font-weight:700">Ver las ${practicas.length} en el Diario</a>` : '') : '<p class="pequeno suave">Role plays, lecturas o ejercicios en ti. También se añaden al practicar una ficha del Hexaflex.</p>'}
     </div></div>
     </div>${nav('pdp')}`,
     mount(r) {
@@ -2045,21 +2046,7 @@ function abrirModalTexto(texto) {
   abrirModal(`<h2>Copia este texto</h2><p class="pequeno suave">Tu navegador no deja copiar automáticamente. Mantén pulsado el texto, selecciónalo todo y cópialo.</p><textarea rows="12" readonly style="font-size:13px">${esc(texto)}</textarea><div class="botones"><button class="btn primario" data-cerrar>Cerrar</button></div>`, (d) => { const t = d.querySelector('textarea'); t.focus(); t.select(); });
 }
 // Markdown sencillo → HTML (para entradas de texto antiguas)
-function md(txt) {
-  const linea = (l) => esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>');
-  const out = []; let lista = null;
-  const cerrar = () => { if (lista) { out.push(`</${lista}>`); lista = null; } };
-  for (const l of (txt || '').split('\n')) {
-    let m;
-    if ((m = l.match(/^(#{1,4})\s+(.+)/))) { cerrar(); out.push(`<h${Math.min(m[1].length + 1, 4)}>${linea(m[2])}</h${Math.min(m[1].length + 1, 4)}>`); }
-    else if ((m = l.match(/^\s*[-*•]\s+(.+)/))) { if (lista !== 'ul') { cerrar(); out.push('<ul>'); lista = 'ul'; } out.push(`<li>${linea(m[1])}</li>`); }
-    else if ((m = l.match(/^\s*\d+[.)]\s+(.+)/))) { if (lista !== 'ol') { cerrar(); out.push('<ol>'); lista = 'ol'; } out.push(`<li>${linea(m[1])}</li>`); }
-    else if (!l.trim()) cerrar();
-    else { cerrar(); out.push(`<p>${linea(l)}</p>`); }
-  }
-  cerrar();
-  return out.join('');
-}
+const md = (txt) => mdAHtml(txt);
 function vGuia(params) {
   const g = S.datos().guia;
   const tema = params?.get('tema') || '';
@@ -2193,7 +2180,7 @@ function modalEntradaGuia(e) {
       <div class="campo"><label for="g-titulo">Título</label><input id="g-titulo" name="titulo" required value="${esc(e.titulo || '')}"></div>
       ${selectorEmoji(e.emoji)}
       <div class="campo"><span class="etiqueta">Temas</span><div class="chips">${TEMAS.map((t, i) => `<input type="checkbox" id="gt-${i}" name="temas" value="${esc(t)}" ${(e.temas || []).includes(t) ? 'checked' : ''}><label for="gt-${i}">${esc(t)}</label>`).join('')}</div></div>
-      ${e.tipo === 'pdf' ? '' : `<div class="campo"><label for="g-cont">Contenido</label><textarea id="g-cont" name="contenido" rows="12">${esc(e.contenido || '')}</textarea></div>`}
+      ${e.tipo === 'pdf' ? '' : `<div class="campo"><label for="g-cont">Contenido</label><textarea id="g-cont" name="contenido" data-rico rows="12">${esc(e.contenido || '')}</textarea></div>`}
       <div class="botones"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn primario">Guardar</button></div>
     </form>`, (d) => {
     d.querySelector('#f-guia').addEventListener('submit', (ev) => {
@@ -2319,7 +2306,7 @@ function render() {
     if (m) {
       if (!ESCRITORIO.matches) {
         const v = fn(...m.slice(1), params);
-        app.innerHTML = (barraEstado() || '<span class="estado-vacio"></span>') + v.html; v.mount?.(app); app.classList.remove('es-escritorio');
+        app.innerHTML = (barraEstado() || '<span class="estado-vacio"></span>') + v.html; v.mount?.(app); mejorarRicos(app); app.classList.remove('es-escritorio');
         return;
       }
       const sec = seccionDe(ruta);
@@ -2336,11 +2323,11 @@ function render() {
         : detalle.html}</div>`;
       const cMaestro = app.querySelector('.maestro'); const cDetalle = app.querySelector('.detalle') || app.querySelector('.principal');
       if (cMaestro) {
-        maestro.mount?.(cMaestro); cMaestro.scrollTop = scrollMaestro;
+        maestro.mount?.(cMaestro); mejorarRicos(cMaestro); cMaestro.scrollTop = scrollMaestro;
         const actual = decodeURIComponent(ruta);
         cMaestro.querySelectorAll('a[href]').forEach((a) => { const h = decodeURIComponent(a.getAttribute('href')); if (h === actual || (actual.startsWith('#/hexaflex/p/') && h === actual)) a.classList.add('seleccionada'); });
       }
-      detalle.mount?.(cDetalle);
+      detalle.mount?.(cDetalle); mejorarRicos(cDetalle);
       return;
     }
   }

@@ -1,5 +1,6 @@
 // Contenido de los documentos que crea la app (se suben como HTML y Google los convierte en Docs)
 import { esc, fmtNum, fmtFecha, nombreMes } from './ui.js';
+import { mdAHtml } from './rico.js';
 import { TIPOS } from './calendario.js';
 
 const estilo = 'font-family:Arial,sans-serif;font-size:11pt;';
@@ -75,7 +76,7 @@ ${guia('Escribe aquí tu síntesis a partir de lo que tienes debajo.')}
   }
   if (practicas.length) {
     sec.push('<h2>Prácticas de mi PDP</h2>');
-    for (const p of practicas) sec.push(`<p><b>${esc(fmtNum(p.fecha))} · ${esc(p.titulo)}:</b> ${esc(p.descripcion || '')}</p>`);
+    for (const p of practicas) sec.push(`<p><b>${esc(fmtNum(p.fecha))} · ${esc(p.titulo)}</b></p>${mdAHtml(p.descripcion || '')}`);
   }
   return `<html><body style="${estilo}">${sec.join('\n')}</body></html>`;
 }
