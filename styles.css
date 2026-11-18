@@ -33,6 +33,7 @@ h1, h2, h3, p { margin: 0; }
 .seccion-titulo { font-size: 17px; font-weight: 700; }
 .etiqueta-grupo { font-size: 15px; font-weight: 700; letter-spacing: -0.005em; color: var(--tinta); margin: 8px 0 -2px 2px; }
 .fila-entre { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.fila-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .tarjeta { background: var(--superficie); border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 1px 0 rgba(30, 40, 80, 0.04); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .tarjeta.destacada { border-color: var(--verde); }

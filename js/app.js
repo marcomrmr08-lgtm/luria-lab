@@ -1292,7 +1292,7 @@ function vAjustes(params) {
     html: `<div class="pantalla sin-nav ancha">${volver('#/inicio', 'Ajustes')}
     <nav class="pestanas" aria-label="Secciones de ajustes">${PESTANAS_AJUSTES.map(([k, t, ic]) => `<a href="#/ajustes?tab=${k}" class="pestana ${k === tab ? 'activa' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span>${t}</span></a>`).join('')}</nav>
     <div class="ajustes-cols">${paneles[tab]}</div>
-    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.17.1</p>
+    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.18.0</p>
     </div>`,
     mount(r) {
       pintarCopias(r);
@@ -1400,7 +1400,7 @@ function autoguardarNotas(raiz, obtener, poner) {
 const tarjetaFicha = (f) => `<a href="#/hexaflex/ficha/${encodeURIComponent(f.id)}" class="item" style="flex-direction:column;align-items:stretch;gap:8px">
   <span class="fila-entre"><span class="tipo c-morado">${esc(f.tipo || 'Ficha')}</span>${puntosNivel(nivelesFicha(f))}</span>
   <span style="font-size:17px;font-weight:700">${esc(f.nombre || 'Sin nombre')}</span>
-  <span class="insignias">${(f.procesos || []).map((k) => `<span class="insignia pilar-${PILAR[k]}">${esc(proceso(k)?.nombre || k)}</span>`).join('')}${f.ejemplo ? '<span class="insignia aviso">Ejemplo</span>' : ''}</span></a>`;
+  <span class="insignias">${(f.procesos || []).map((k) => `<span class="insignia pilar-${PILAR[k]}">${esc(proceso(k)?.nombre || k)}</span>`).join('')}${f.pdf ? '<span class="insignia">PDF</span>' : ''}${f.ejemplo ? '<span class="insignia aviso">Ejemplo</span>' : ''}</span></a>`;
 
 function vHexaflex() {
   // Hexágono: momento presente arriba y el resto en el sentido de las agujas del reloj
@@ -1493,6 +1493,13 @@ function vHxFicha(id) {
     html: `<div class="pantalla sin-nav">${volver(`#/hexaflex/p/${f.principal || f.procesos?.[0] || ''}`, 'Ficha')}
     <div class="item-texto"><span class="tipo c-morado">${esc(f.tipo || '')}</span><h1 class="titulo">${esc(f.nombre)}</h1>
       <span class="insignias">${(f.procesos || []).map((k) => `<span class="insignia pilar-${PILAR[k]}">${esc(proceso(k)?.nombre || k)}</span>`).join('')}</span></div>
+    ${f.pdf ? `<h2 class="etiqueta-grupo">Ejercicio en PDF</h2>
+    <div class="visor-pdf" id="visor-pdf" role="button" tabindex="0" aria-label="Ver el PDF a pantalla completa"><p class="mini suave visor-msg"><span class="spinner" aria-hidden="true"></span> Cargando el PDF…</p></div>
+    <span class="mini suave" style="text-align:center">Toca el PDF para verlo a pantalla completa</span>
+    <div class="fila-botones"><a class="btn pequeno" href="${G.enlaceArchivo(f.pdf.archivoId)}" target="_blank" rel="noopener">${icon('externo', 16)}Abrir en Drive</a><label class="btn pequeno" for="in-pdf-ficha" style="cursor:pointer">Cambiar PDF</label><button class="btn texto" type="button" id="b-quitar-pdf">Quitar</button></div>`
+    : `<section class="tarjeta"><div class="item-texto"><b>¿Tienes el ejercicio en PDF?</b><span class="mini suave" style="line-height:1.45">Adjunta el que encuentres (un artículo, una web guardada como PDF…) y léelo aquí sin tener que redactarlo.</span></div>
+      <label class="btn" for="in-pdf-ficha" style="cursor:pointer">${icon('subir', 18)}Adjuntar PDF</label></section>`}
+    <input type="file" id="in-pdf-ficha" accept="application/pdf,.pdf" class="oculto">
     <h2 class="etiqueta-grupo">Practicar en tres niveles</h2>
     ${paso(1, n.escrito, 'Escrito: tu versión', `<label for="mi-version" class="oculto">Tu versión</label><textarea id="mi-version" rows="6" placeholder="Redacta la intervención con tus palabras, como la dirías en sesión">${esc(f.miVersion)}</textarea><span class="mini suave">Se guarda solo. <span class="guardado c-verde" style="font-weight:700"></span></span>`)}
     ${paso(2, n.audio, 'Audio: grábate recitándola', `${(f.audios || []).map((a) => `<div class="medio"><span class="pequeno" style="font-weight:600">${esc(fmtCorta(a.fecha))} · ${esc(a.dur || '')}</span><span id="au-${a.id}" style="flex:1;display:flex;justify-content:flex-end"><button class="btn pequeno" data-act="audio-oir" data-f="${esc(f.id)}" data-a="${esc(a.id)}">▶ Escuchar</button></span><button class="btn texto" data-act="audio-borrar" data-f="${esc(f.id)}" data-a="${esc(a.id)}" aria-label="Borrar audio">${icon('papelera', 16)}</button></div>`).join('')}
@@ -1510,6 +1517,24 @@ function vHxFicha(id) {
       <a href="#/hexaflex/editar/${encodeURIComponent(f.id)}" class="btn">Editar ficha</a></section>
     </div>`,
     mount(r) {
+      if (f.pdf) montarVisorPdf(r.querySelector('#visor-pdf'), { archivoId: f.pdf.archivoId, titulo: f.pdf.nombre || f.nombre });
+      r.querySelector('#in-pdf-ficha').addEventListener('change', async (e) => {
+        const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+        if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { toast('Elige un archivo PDF.', { error: true }); return; }
+        if (file.size > 25_000_000) { toast('El PDF es demasiado grande (máximo 25 MB).', { error: true }); return; }
+        await conCarga(r.querySelector('label[for=in-pdf-ficha]'), async () => {
+          await google();
+          const dir = await G.carpeta([RAIZ, 'Hexaflex', 'Ejercicios en PDF'], S.datos().ajustes.carpetas);
+          const nombre = `${f.nombre} · ${file.name.replace(/\.pdf$/i, '')}.pdf`;
+          const idp = await G.subirGrande(nombre, file, 'application/pdf', dir);
+          try { await idbSet(`pdf-${idp}`, await file.arrayBuffer()); } catch {}
+          S.actualizar(() => { f.pdf = { archivoId: idp, nombre: file.name.replace(/\.pdf$/i, ''), fecha: hoyISO() }; });
+          toast('PDF adjuntado. Está en tu Drive (Luria Lab › Hexaflex › Ejercicios en PDF).'); render();
+        });
+      });
+      r.querySelector('#b-quitar-pdf')?.addEventListener('click', () => confirmar('¿Quitar el PDF de esta ficha?', 'Deja de verse aquí. El archivo sigue en tu Drive, por si lo necesitas.', 'Quitar', () => {
+        S.actualizar(() => { delete f.pdf; }); render();
+      }));
       const ta = r.querySelector('#mi-version');
       ta.addEventListener('change', () => { S.actualizar(() => { f.miVersion = ta.value.trim(); }); const a = r.querySelector('.guardado'); if (a) { a.textContent = 'Guardado'; setTimeout(() => render(), 600); } });
       r.querySelector('#in-video').addEventListener('change', async (e) => {
