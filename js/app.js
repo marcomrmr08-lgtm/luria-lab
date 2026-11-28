@@ -716,6 +716,7 @@ function vNueva() {
     <div class="seccion">
       ${op('#/sesion/nuevo:espejo', 'ojo', 'verde', 'Espejo', 'Crea tu diario crítico en Google Docs')}
       ${op('#/sesion/nuevo:coterapia', 'dos', 'verde', 'Coterapia', 'Crea tu diario crítico en Google Docs')}
+      ${op('#/casos', 'calendario', 'verde', 'Agendar sesión de un caso', 'Elige un caso activo: se rellena solo')}
       ${op('#/tc/nuevo', 'bocadillo', 'azul', 'Tutoría de caso', 'Tus apuntes y la idea clave')}
       ${op('#/elegir/tutoria_metodologica', 'birrete', 'morado', 'Tutoría metodológica', 'Ya está en el calendario: marca que asististe')}
       ${op('#/elegir/seminario', 'pantalla', 'ambar', 'Seminario', 'Ya está en el calendario: marca que asististe')}
@@ -735,15 +736,31 @@ function vElegir(tipo) {
 
 // ---------- Espejo / coterapia ----------
 const borradores = {};
+// Nueva sesión; si viene de un caso, con el caso, tipo, terapeuta, formato y hora de la última, una semana después
+function borradorSesion(tipo, caso) {
+  const b = { id: S.nuevoId(), tipo, fecha: hoyISO(), hora: '', formato: 'presencial', estado: 'nueva' };
+  if (!caso) return b;
+  const ss = S.sesionesDeCaso(caso); const ult = ss.at(-1);
+  b.caso = caso;
+  if (ult) {
+    Object.assign(b, { tipo: ult.tipo || tipo, formato: ult.formato || 'presencial', hora: ult.hora || '', terapeutaId: ss.filter((x) => x.terapeutaId).at(-1)?.terapeutaId || null });
+    let f = sumarDias(ult.fecha, 7);
+    while (f <= hoyISO()) f = sumarDias(f, 7);
+    b.fecha = f;
+  }
+  return b;
+}
 function vSesion(id) {
   const nuevo = id.startsWith('nuevo:');
-  const a = nuevo ? (borradores[id] = borradores[id] || { id: S.nuevoId(), tipo: id.split(':')[1] || 'espejo', fecha: hoyISO(), hora: '', formato: 'presencial', estado: 'nueva' }) : S.actividad(id);
+  const desdeCaso = nuevo ? id.split(':').slice(2).join(':') : '';
+  const a = nuevo ? (borradores[id] = borradores[id] || borradorSesion(id.split(':')[1] || 'espejo', desdeCaso)) : S.actividad(id);
   if (!a) return vNoEncontrado();
   const hoy = hoyISO(); const horas = S.horasDe(a);
   const casos = [...S.casos().keys()];
   const futura = a.fecha > hoy;
   return {
-    html: `<div class="pantalla sin-nav">${volver(nuevo ? '#/nueva' : '#/inicio', nuevo ? 'Nueva sesión' : a.estado === 'hecha' ? 'Editar sesión' : 'Completar sesión')}
+    html: `<div class="pantalla sin-nav">${volver(desdeCaso ? `#/caso/${encodeURIComponent(desdeCaso)}` : nuevo ? '#/nueva' : '#/inicio', desdeCaso ? 'Agendar sesión' : nuevo ? 'Nueva sesión' : a.estado === 'hecha' ? 'Editar sesión' : 'Completar sesión')}
+    ${desdeCaso ? `<p class="pequeno suave" style="margin-top:-6px">Con los datos de la última sesión de ${esc(etiquetaCaso(desdeCaso))}. Revisa la fecha y la hora.</p>` : ''}
     <form id="f-sesion" class="seccion" novalidate>
       ${seg('tipo', [['espejo', 'Espejo'], ['coterapia', 'Coterapia']], a.tipo)}
       ${seg('formato', [['presencial', 'Presencial'], ['online', 'Online (Teams)']], a.formato || 'presencial')}
@@ -799,7 +816,12 @@ function vSesion(id) {
           S.actualizar(() => { if (num && num !== auto) a.numSesion = num; else delete a.numSesion; });
         }
         renombrarDiarios(a.caso).catch(() => {});
-        const destino = a.estado === 'hecha' ? `#/caso/${encodeURIComponent(a.caso)}` : '#/agenda';
+        const destino = a.estado === 'hecha' || desdeCaso ? `#/caso/${encodeURIComponent(a.caso)}` : '#/agenda';
+        if (nuevo && a.estado === 'programada') {
+          // Al agendar, el caso vuelve a estar activo si estaba cerrado
+          if (estaCerrado(a.caso)) S.actualizar((s) => { s.ajustes.casosCerrados = s.ajustes.casosCerrados.filter((c) => c !== a.caso); });
+          toast(`Sesión agendada: ${fmtFecha(a.fecha)}${a.hora ? ' · ' + a.hora : ''}.`); irA(destino); return;
+        }
         if (accion === 'doc' && a.estado === 'hecha') {
           conCarga(f.querySelector('button[value=doc]'), async () => {
             const doc = await crearDiario(a.id);
@@ -990,6 +1012,7 @@ function vDiario() {
   return {
     html: `<div class="pantalla"><div class="fila-entre"><h1 class="titulo">${verArch ? 'Archivadas' : 'Diario'}</h1>${verArch ? '<button class="btn texto" data-act="ver-archivadas">Volver al diario</button>' : nArchivadas ? `<button class="btn texto pequeno" data-act="ver-archivadas">Archivadas (${nArchivadas})</button>` : ''}</div>
     <div class="campo"><label for="buscar" class="oculto">Buscar</label><input type="search" id="buscar" placeholder="Buscar en tus entradas" value="${esc(filtroDiario.q)}"></div>
+    ${verArch ? '' : `<a href="#/casos" class="item acceso-casos">${icon('dos', 20)}<span class="item-texto"><span class="item-titulo">Mis casos</span><span class="item-sub">${(() => { const n = [...S.casos().keys()].filter((c) => !estaCerrado(c) && S.sesionesDeCaso(c).length).length; return `${n} activo${n === 1 ? '' : 's'} · agenda la siguiente sesión`; })()}</span></span>${icon('sig', 20)}</a>`}
     <div class="chips">${chip('todo', 'Todo')}${chip('casos', 'Casos')}${chip('tc', 'T. de caso')}${chip('formacion', 'Formación')}${chip('pdp', 'PDP')}</div>
     ${!verArch && vacias.length > 1 ? `<div class="aviso-caja" style="align-items:center">${icon('reloj', 18)}<span style="flex:1">Tienes ${vacias.length} entradas anteriores a la app sin nada escrito.</span><button class="btn pequeno" data-act="archivar-vacias">Archivarlas</button></div>` : ''}
     ${lista.length ? `<p class="mini suave" style="margin-top:-4px">${window.matchMedia('(hover: hover) and (pointer: fine)').matches ? (verArch ? 'Pasa el ratón por una entrada y pulsa «Recuperar».' : 'Pasa el ratón por una entrada y pulsa «Archivar». Seguirá contando en tus horas y en la hoja de Luria.') : verArch ? 'Desliza a la izquierda para recuperar una entrada.' : 'Desliza una entrada a la izquierda para archivarla. Seguirá contando en tus horas y en la hoja de Luria.'}</p>` : ''}
@@ -1015,6 +1038,41 @@ function filaSesion(x) {
 function textoListaCaso(codigo) {
   const filas = S.sesionesDeCaso(codigo).map(filaSesion);
   return `${D.codigoPaciente(codigo, aliasDe(codigo))} · ${filas.length} sesiones\n` + filas.map((f) => `Sesión ${f.n} · ${f.fecha} · ${f.tipo} (${f.formato})${f.terapeuta ? ' · ' + f.terapeuta : ''} · ${f.estado}`).join('\n');
+}
+// ---------- Mis casos ----------
+const casosCerrados = () => S.datos().ajustes.casosCerrados || [];
+const estaCerrado = (codigo) => casosCerrados().includes(codigo);
+// Resumen de un caso: tipo, terapeuta, sesiones hechas, próxima y última
+function resumenCaso(codigo) {
+  const ss = S.sesionesDeCaso(codigo); const hoy = hoyISO();
+  const hechas = ss.filter((x) => x.estado === 'hecha');
+  const proxima = ss.find((x) => x.estado === 'programada' && x.fecha >= hoy);
+  const ultima = hechas.at(-1);
+  const ref = ss.filter((x) => x.terapeutaId).at(-1) || ss.at(-1);
+  return { ss, hechas, proxima, ultima, tipo: (ss.at(-1) || {}).tipo, terapeuta: ref?.terapeutaId ? S.terapeuta(ref.terapeutaId)?.nombre : '' };
+}
+const rutaAgendar = (codigo, tipo) => `#/sesion/${encodeURIComponent(`nuevo:${tipo || 'espejo'}:${codigo}`)}`;
+function vCasos() {
+  const codigos = [...S.casos().keys()].filter((c) => S.sesionesDeCaso(c).length);
+  const datos = codigos.map((c) => ({ c, ...resumenCaso(c) }));
+  const activos = datos.filter((d) => !estaCerrado(d.c))
+    .sort((x, y) => (x.proxima && y.proxima ? porFechaHora(x.proxima, y.proxima) : x.proxima ? -1 : y.proxima ? 1 : (y.ss.at(-1)?.fecha || '').localeCompare(x.ss.at(-1)?.fecha || '')));
+  const cerrados = datos.filter((d) => estaCerrado(d.c));
+  const tarjeta = (d) => `<div class="tarjeta caso-tarjeta">
+      <a href="#/caso/${encodeURIComponent(d.c)}" class="caso-cab"><span class="item-texto"><span class="item-titulo" style="font-size:17px">${esc(etiquetaCaso(d.c))}${aliasDe(d.c) ? ` <span class="suave">· ${esc(aliasDe(d.c))}</span>` : ''}</span>
+        <span class="item-sub">${esc([d.tipo ? TIPOS[d.tipo]?.nombre : '', d.terapeuta, `${d.hechas.length} sesi${d.hechas.length === 1 ? 'ón' : 'ones'}`].filter(Boolean).join(' · '))}</span></span>${icon('sig', 20)}</a>
+      <div class="caso-prox ${d.proxima ? 'hay' : ''}">${icon('calendario', 16)}<span>${d.proxima ? `Próxima: <b>${esc(fmtCorta(d.proxima.fecha))}${d.proxima.hora ? ' · ' + esc(d.proxima.hora) : ''}</b>` : `Sin próxima sesión${d.ultima ? ' · última el ' + esc(fmtCorta(d.ultima.fecha)) : ''}`}</span></div>
+      <a href="${rutaAgendar(d.c, d.tipo)}" class="btn ${d.proxima ? '' : 'primario'}">${icon('mas', 16)}Agendar sesión</a>
+    </div>`;
+  return {
+    html: `<div class="pantalla"><div class="solo-movil">${volver('#/diario', 'Diario')}</div>
+    <div class="fila-entre"><h1 class="titulo">Mis casos</h1><a href="#/sesion/nuevo:espejo" class="btn pequeno">${icon('mas', 16)}Nuevo caso</a></div>
+    <p class="pequeno suave" style="margin-top:-6px">Tus casos activos. Desde aquí agendas la siguiente sesión con el caso, el terapeuta y el tipo ya puestos.</p>
+    <div class="casos-rejilla">${activos.map(tarjeta).join('') || '<p class="vacio">Aún no tienes casos. Se crean solos al registrar o agendar un espejo o una coterapia.</p>'}</div>
+    ${cerrados.length ? `<details class="tarjeta"><summary style="font-weight:700;cursor:pointer">Casos cerrados (${cerrados.length})</summary>
+      <div class="lista" style="margin-top:8px">${cerrados.map((d) => `<div class="item"><a href="#/caso/${encodeURIComponent(d.c)}" class="item-texto" style="text-decoration:none;color:inherit"><span class="item-titulo">${esc(etiquetaCaso(d.c))}</span><span class="item-sub">${esc([d.terapeuta, `${d.hechas.length} sesiones`].filter(Boolean).join(' · '))}</span></a><button class="btn texto pequeno" data-act="caso-reabrir" data-caso="${esc(d.c)}">Reabrir</button></div>`).join('')}</div></details>` : ''}
+    </div>${fab(true)}${nav('diario')}`,
+  };
 }
 function vCaso(codigo) {
   codigo = decodeURIComponent(codigo);
@@ -1042,16 +1100,21 @@ function vCaso(codigo) {
     </div>`;
   }).join('');
   return {
-    html: `<div class="pantalla sin-nav">${volver('#/diario', 'Diario')}
+    html: `<div class="pantalla sin-nav">${volver('#/casos', 'Mis casos')}
     <div class="item-texto"><h1 class="titulo" style="font-size:30px">${esc(etiquetaCaso(codigo))}${aliasDe(codigo) ? ` <span style="color:var(--suave);font-weight:700">· ${esc(aliasDe(codigo))}</span>` : ''}${ultima && inicialesTer(S.terapeuta(ultima.terapeutaId)) ? ` <span style="color:var(--suave);font-weight:700">· ${esc(inicialesTer(S.terapeuta(ultima.terapeutaId)))}</span>` : ''}</h1>
     <span class="suave pequeno">${ultima ? 'Terapeuta: ' + esc(S.terapeuta(ultima.terapeutaId)?.nombre || '') + ' · ' : ''}${hechasC.length} sesi${hechasC.length === 1 ? 'ón' : 'ones'}${hechasC[0] ? ' · desde el ' + esc(fmtCorta(hechasC[0].fecha)) : ''}</span></div>
     ${COMPANEROS ? '' : `    <form id="f-alias" class="tarjeta" style="gap:8px"><label for="alias" class="pequeno" style="font-weight:700">Inicial del paciente</label>
       <div class="dos-col" style="grid-template-columns:1fr auto"><input type="text" id="alias" maxlength="12" value="${esc(aliasDe(codigo))}" placeholder="p. ej. M" autocomplete="off"><button class="btn">Guardar</button></div>
       <span class="mini suave" style="line-height:1.4">${icon('candado', 12)} Aparece tras el número en los diarios críticos que crees. Se guarda solo en este dispositivo: no va a Google Calendar ni a los datos de la app en Drive.</span></form>`}
+    ${(() => { const rc = resumenCaso(codigo); return estaCerrado(codigo)
+      ? `<div class="aviso-caja" style="align-items:center">${icon('candado', 18)}<span style="flex:1">Caso cerrado.</span><button class="btn pequeno" data-act="caso-reabrir" data-caso="${esc(codigo)}">Reabrir</button></div>`
+      : `<div class="tarjeta" style="gap:10px"><div class="caso-prox ${rc.proxima ? 'hay' : ''}">${icon('calendario', 16)}<span>${rc.proxima ? `Próxima sesión: <b>${esc(fmtFecha(rc.proxima.fecha))}${rc.proxima.hora ? ' · ' + esc(rc.proxima.hora) : ''}</b>` : 'Sin próxima sesión agendada'}</span></div>
+        <a href="${rutaAgendar(codigo, rc.tipo)}" class="btn primario">${icon('mas', 16)}Agendar nueva sesión</a></div>`; })()}
     <section class="tarjeta" style="gap:10px"><div class="fila-entre"><span style="font-size:16px;font-weight:700">Lista de sesiones</span><span class="pequeno suave">${ss.length}</span></div>
       <div class="lista-ses">${ss.map((x) => { const f = filaSesion(x); return `<div class="fila-ses ${x.estado !== 'hecha' ? 'planificada' : ''}"><b>S${f.n}</b><span>${esc(f.fecha)}</span><span>${esc(f.tipo)} · ${esc(f.formato)}</span><span class="suave">${esc(f.estado)}</span></div>`; }).join('')}</div>
       <div class="botones"><button class="btn" data-act="lista-copiar" data-caso="${esc(codigo)}">Copiar lista</button><button class="btn" data-act="lista-doc" data-caso="${esc(codigo)}">${icon('doc', 16)}Crear en Google Docs</button></div></section>
-    <div class="seccion">${tarjetas}</div></div>`,
+    <div class="seccion">${tarjetas}</div>
+    ${estaCerrado(codigo) ? '' : `<button class="btn texto" data-act="caso-cerrar" data-caso="${esc(codigo)}" style="align-self:center">Cerrar caso (ya no lo sigo)</button>`}</div>`,
     mount(r) {
       r.querySelector('#f-alias')?.addEventListener('submit', (e) => { e.preventDefault(); ponerAlias(codigo, r.querySelector('#alias').value.trim()); toast('Alias guardado en este dispositivo.'); render(); });
     },
@@ -1297,7 +1360,7 @@ function vAjustes(params) {
     html: `<div class="pantalla sin-nav ancha">${volver('#/inicio', 'Ajustes')}
     <nav class="pestanas" aria-label="Secciones de ajustes">${PESTANAS_AJUSTES.map(([k, t, ic]) => `<a href="#/ajustes?tab=${k}" class="pestana ${k === tab ? 'activa' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span>${t}</span></a>`).join('')}</nav>
     <div class="ajustes-cols">${paneles[tab]}</div>
-    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.20.0</p>
+    <p class="mini suave" style="text-align:center">Luria Lab · versión 3.21.0</p>
     </div>`,
     mount(r) {
       pintarCopias(r);
@@ -1900,6 +1963,11 @@ const acciones = {
     await sincronizarCalendario();
     toast('Listo: se usa tu calendario «Luria Lab» y solo se añaden las actividades que faltaban.', { ms: 8000 }); render();
   }),
+  'caso-cerrar': (b) => confirmar('¿Cerrar este caso?', 'Deja de aparecer en «Mis casos». Sus sesiones y diarios se quedan igual, y puedes reabrirlo cuando quieras.', 'Cerrar caso', () => {
+    S.actualizar((s) => { s.ajustes.casosCerrados = [...new Set([...(s.ajustes.casosCerrados || []), b.dataset.caso])]; });
+    toast('Caso cerrado.'); irA('#/casos');
+  }),
+  'caso-reabrir': (b) => { S.actualizar((s) => { s.ajustes.casosCerrados = (s.ajustes.casosCerrados || []).filter((c) => c !== b.dataset.caso); }); toast('Caso reabierto.'); render(); },
   vista: (b) => { LS.set('ll-vista', b.dataset.v === 'auto' ? null : b.dataset.v); render(); },
   'cal-crear': (b) => conCarga(b, async () => {
     if (!G.tieneCalendario()) await G.conectar({ calendario: true });
@@ -2253,6 +2321,7 @@ const rutas = [
   [/^#\/practica\/(.+)$/, (id) => vPractica(decodeURIComponent(id))],
   [/^#\/diario$/, () => vDiario()],
   [/^#\/caso\/(.+)$/, (c) => vCaso(c)],
+  [/^#\/casos$/, () => vCasos()],
   [/^#\/exportar$/, (p) => vExportar(p)],
   [/^#\/ajustes$/, (p) => vAjustes(p)],
   [/^#\/hexaflex$/, () => vHexaflex()],
@@ -2277,9 +2346,10 @@ function seccionDe(ruta) {
   const m = ruta.match(/^#\/(\w+)(?:\/([^/]+))?/); if (!m) return 'inicio';
   const [, r, id] = m;
   if (r === 'biblio') return 'hexaflex';
-  if (r === 'caso') return 'diario';
+  if (r === 'caso') return 'casos';
   if (r === 'elegir') return 'nueva';
   if (['sesion', 'tc', 'ficha', 'practica'].includes(r)) {
+    if (r === 'sesion' && id && decodeURIComponent(id).split(':').length > 2) return 'casos';
     const a = id && !id.startsWith('nuevo') ? S.actividad(decodeURIComponent(id)) : null;
     return !a ? 'nueva' : a.estado === 'hecha' ? 'diario' : 'agenda';
   }
@@ -2293,7 +2363,7 @@ function lateral(sec) {
   return `<aside class="lateral" aria-label="Menú">
     <a href="#/inicio" class="lat-marca">${logoURL ? `<img src="${logoURL}" alt="Luria Lab">` : 'Luria Lab'}</a>
     <a href="#/nueva" class="btn primario lat-nueva">${icon('mas', 18)}Nueva entrada</a>
-    <nav class="lat-grupo">${enlace('inicio', 'Inicio', 'inicio')}${enlace('agenda', 'Agenda', 'calendario')}${enlace('diario', 'Diario', 'diario')}${enlace('guia', 'Guía clínica', 'guia')}${enlace('pdp', 'Mi PDP', 'pdp')}${enlace('hexaflex', 'Hexaflex', 'hexa')}</nav>
+    <nav class="lat-grupo">${enlace('inicio', 'Inicio', 'inicio')}${enlace('agenda', 'Agenda', 'calendario')}${enlace('diario', 'Diario', 'diario')}${enlace('casos', 'Mis casos', 'dos')}${enlace('guia', 'Guía clínica', 'guia')}${enlace('pdp', 'Mi PDP', 'pdp')}${enlace('hexaflex', 'Hexaflex', 'hexa')}</nav>
     <nav class="lat-grupo">${enlace('exportar', 'Exportar y entregas', 'descargar')}${enlace('ajustes', 'Ajustes', 'ajustes')}${COMPANEROS ? `<button type="button" class="lat-enlace" data-act="guia-uso">${icon('ayuda', 20)}<span>Guía de uso</span></button>` : ''}</nav>
     <div class="lat-pie">${estado}</div>
   </aside>`;
@@ -2303,6 +2373,7 @@ function maestroDe(sec, ruta) {
   if (sec === 'diario' && ruta !== '#/diario' && !ruta.startsWith('#/diario')) return vDiario;
   if (sec === 'hexaflex') return vHexaflex;
   if (sec === 'guia') return vGuia;
+  if (sec === 'casos' && ruta !== '#/casos') return vCasos;
   return null;
 }
 const vacioDetalle = (txt) => ({ html: `<div class="pantalla detalle-vacio"><div class="tarjeta" style="align-items:center;text-align:center;padding:40px 24px">${icon('diario', 28)}<p class="suave">${txt}</p></div></div>` });
